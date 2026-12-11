@@ -3,6 +3,25 @@
 Versions are per-plugin. A version bump is what ships an update to installed
 users; the CI version-bump guard enforces that plugin content changes carry one.
 
+## resolve-evals
+
+### 0.1.0 — 2026-12-11 (initial release)
+- New user-invoked standalone plugin (`$resolve-evals`) for investigating and resolving failing
+  AI/LLM evaluations without lazily gaming the eval or silently weakening graders.
+- Bundles a root-confined, no-follow SHA-256 freeze helper (`scripts/eval_freeze.py`) with
+  `lock`, `verify`, `status`, `unlock` (requiring a recorded reason), and `relock` commands so
+  eval, dataset, rubric, and grader files stay mechanically protected during fixes.
+- Enforces full-trace inspection with the first-failure stopping rule and five-bucket triage
+  (`infra-harness`, `eval-defect`, `spec-gap`, `system-defect` tagged by layer, and `variance`)
+  before any edit. Genuine system bugs can be fixed under anti-reward-hacking and generalization
+  checks; any eval edit requires a four-part proof bundle, explicit user approval, oracle and
+  known-bad checks, and apples-to-apples re-grading.
+- Ships deterministic helper tests (`qa/test_resolve_evals.py`) and six behavioral live-eval
+  cases (`qa/evals/resolve-evals/resolve-evals.evals.json`) covering system defects, held-out
+  isolation, proof-gated eval defects, mixed infra/capability failures, diagnose-only mode,
+  plain unit-test scope stop, and multi-turn approved unlock/relock. Evidence tier: `objective`
+  for the freeze helper, `rubric` for skill behavior.
+
 ## api-bench
 
 ### 0.1.0 — 2026-09-19 (initial release)
@@ -385,6 +404,9 @@ users; the CI version-bump guard enforces that plugin content changes carry one.
   routing trigger battery with produce-side and non-GitHub anti-triggers.
 
 ## overclock-setup
+
+### 0.1.27 — 2026-12-11
+- Catalog the new `resolve-evals` plugin (0.1.0) in the report-only capability catalog.
 
 ### 0.1.26 — 2026-09-23
 - Catalog the new `untangle` plugin (0.1.0) with its persistent `UNTANGLE.md` plan file.

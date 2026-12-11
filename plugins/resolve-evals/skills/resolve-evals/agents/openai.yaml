@@ -1,0 +1,6 @@
+interface:
+  display_name: "Resolve Evals"
+  short_description: "Investigate and fix failing LLM evals without gaming them"
+  default_prompt: "Use $resolve-evals to freeze the eval files, inspect the failing traces, classify every failure by root cause, and resolve genuine system defects without hacking the eval."
+policy:
+  allow_implicit_invocation: false

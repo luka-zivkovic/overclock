@@ -50,6 +50,39 @@ so it ships to no user and needs no version bump.
 
 Append-only. Each candidate carries a verdict and the evidence behind it.
 
+### resolve-evals — BUILD, v0.1.0 authored (2026-12-11)
+- **Demand:** direct maintainer request for a skill that investigates and resolves failing AI/LLM
+  evaluations properly instead of letting an agent lazily "fix the eval", hardcode around test
+  cases, or miss whether the defect is genuinely in the system vs the eval itself. Principle 4 is
+  satisfied.
+- **Grounding:** grounded against Shreya Shankar & Hamel Husain's `ai-evals-course/evals-skills`,
+  `cartwheel-homeworks` (`improve-loop`, hw4/hw5/hw8), `EvalGen` ("Who Validates the Validators?"),
+  `autopsy`, Anthropic's `eval-hillclimb.md` & `eval-audit.md`, and Reforge's `trace-codes` &
+  `ticket-to-eval`. Existing skills split "audit/build evals" and "frozen hill-climbing" into
+  separate worlds (`improve-loop` bans touching evals outright; `eval-audit` only audits pipelines;
+  `eval-hillclimb` is a multi-round unattended runner loop). Nothing in Overclock owns framework-
+  agnostic triage and resolution of failing LLM/agent evals: `eval-stack` is specific to self-
+  hosting Ironside/Rubrist and Rubrist-only skill maintenance PRs, `test-discipline` covers
+  deterministic unit/regression tests, and `debugging-discipline` covers general operational bugs
+  without eval-freeze, grader-proof, or reward-hacking guardrails.
+- **Product shape:** one standalone, user-invoked skill (`disable-model-invocation: true`) with an
+  asymmetric write gate and a zero-dependency SHA-256 freeze helper (`scripts/eval_freeze.py`).
+  Workflow: freeze eval paths → inspect full traces + grader + spec with first-failure stopping →
+  classify into `infra-harness`, `eval-defect`, `spec-gap`, `system-defect` (by causal layer:
+  `harness-code`, `tool`, `retrieval-context`, `prompt`, `model-limit`), or `variance` → present
+  triage table → fix genuine system bugs one cluster at a time with anti-reward-hacking checks and
+  verify lock integrity → unlock an eval file only with a four-part proof bundle and explicit user
+  approval, then run oracle + known-bad checks, re-grade comparably, and relock.
+- **Boundaries:** out of scope for ordinary deterministic unit tests (`test-discipline`), building
+  an eval stack from scratch, or Rubrist-only maintenance (`eval-stack`); held-out splits stay
+  unopened; never auto-commits or leaves the temporary lock file behind.
+- **Evidence:** tier `objective` for `scripts/eval_freeze.py` (deterministic tests covering lock,
+  verify drift/delete/add detection, reason-gated unlock/relock audit trail, and symlink/hardlink/
+  root-escape refusals) and `rubric` for the skill via six committed behavioral eval cases in
+  `qa/evals/resolve-evals/resolve-evals.evals.json`. No routing battery: the skill is user-invoked.
+- **Next:** run the live behavioral suite when provider credentials are available and observe real
+  eval-triage sessions to refine the taxonomy and proof checklist.
+
 ### agent-bridge — BUILD, v0.1 published; cross-provider validation pending (2026-08-04)
 - **Demand:** direct maintainer request for one harness to consult or delegate a
   bounded implementation subtask to another provider while the original harness

@@ -66,6 +66,7 @@ installs, removes, enables, disables, or edits anything.
 | **untangle** | A sprawling exploratory repo surveyed into one spine, a decision-driven plan file, and a one-item-at-a-time apply mode | `/plugin install untangle@overclock` |
 | **agent-bridge** | Consult or delegate a bounded subtask to another installed harness (Codex, Gemini) while you keep task ownership | `/plugin install agent-bridge@overclock` |
 | **api-bench** | A budget-capped dry run of how your app would call the Claude API or an OpenAI-compatible endpoint, with the exact transcript to review | `/plugin install api-bench@overclock` |
+| **resolve-evals** | Failing AI/LLM evals triaged from full traces with frozen eval files, system fixes at the right layer, and proof-gated eval edits | `/plugin install resolve-evals@overclock` |
 
 > [!IMPORTANT]
 > Install **either** `session-memory` or `learning-loop`, not both. They intentionally share the
@@ -318,6 +319,25 @@ code quality; those stay with the host's review tools.
 
 </details>
 
+<details>
+<summary><strong>resolve-evals</strong> — fix the cause, not the eval</summary>
+
+`resolve-evals` is a user-invoked discipline for investigating and resolving failing AI/LLM
+evaluations without reward-hacking, prompt memorization, or silently weakening rubrics. Before any
+edit, a bundled SHA-256 lock freezes datasets, gold answers, rubrics, judge prompts, and grader
+code. The workflow reads full failing traces (including tool calls, raw tool results, stop
+reasons, and grader inputs) using the first-failure stopping rule and classifies every failure into
+one root-cause bucket: `infra-harness`, `eval-defect`, `spec-gap`, `system-defect` (tagged by
+layer: `harness-code`, `tool`, `retrieval-context`, `prompt`, or `model-limit`), or `variance`.
+
+Genuine system defects are fixed one cluster at a time at the lowest causal layer, verified for
+mechanism engagement and generalization, and checked against the freeze lock so no eval file
+drifts silently. Suspected eval defects require a four-part proof bundle and explicit user approval
+to unlock only the named file, followed by oracle/known-bad sanity checks and comparable
+re-grading. Ordinary deterministic unit tests stay with `test-discipline`; nothing is committed.
+
+</details>
+
 ## Hooks and trust
 
 Only the two memory packages ship SessionStart hooks:
@@ -336,7 +356,7 @@ auditable in
 
 ## Evidence, not vibes
 
-| 144 declared live cases | 21 shipped skill distributions | Isolated git fixtures | Independent grading |
+| 150 declared live cases | 22 shipped skill distributions | Isolated git fixtures | Independent grading |
 |:---:|:---:|:---:|:---:|
 | Positive and negative controls | Secret and symlink traps | Mutation restore checks | Baseline comparison support |
 

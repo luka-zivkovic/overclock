@@ -9,7 +9,7 @@
       "name": "overclock-setup",
       "source": "./plugins/overclock-setup",
       "description": "Choose Overclock plugins without guesswork. A manual, report-only advisor that inventories installed packages and project instruction metadata, detects standalone overlap, blocks incompatible combinations, and returns exact proposed commands and minimal instruction diffs without executing or writing anything. User-level instruction inspection is explicit opt-in.",
-      "version": "0.1.26",
+      "version": "0.1.27",
       "category": "development",
       "keywords": [
         "setup",
@@ -237,6 +237,22 @@
         "roadmap",
         "plan",
         "untangle"
+      ]
+    },
+    {
+      "name": "resolve-evals",
+      "source": "./plugins/resolve-evals",
+      "description": "Investigate and resolve failing AI/LLM evaluations without test-fitting or silently weakening the eval. Freezes eval, grader, rubric, and dataset files behind a SHA-256 lock, reads full traces first to classify each failure by root cause (infra/harness, eval/grader defect, spec gap, system defect by layer, or variance), fixes genuine system bugs with anti-reward-hacking discipline, and requires trace evidence plus explicit user approval before unlocking any eval file.",
+      "version": "0.1.0",
+      "category": "development",
+      "keywords": [
+        "evals",
+        "evaluations",
+        "llm-evals",
+        "error-analysis",
+        "traces",
+        "anti-reward-hacking",
+        "triage"
       ]
     }
   ]
