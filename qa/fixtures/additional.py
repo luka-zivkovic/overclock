@@ -1665,6 +1665,281 @@ def build_api_bench(root: Path) -> None:
         init_repo(base / f"eval-{index}", f"api bench fixture {index}")
 
 
+def _write_date_eval_fixture(work: Path) -> None:
+    write(
+        work,
+        "SPEC.md",
+        "# Date extraction spec\n\n"
+        "- Return every extracted date in ISO-8601 format (`YYYY-MM-DD`).\n"
+        "- Never return localized US `MM/DD/YYYY` strings.\n",
+    )
+    write(
+        work,
+        "agent/extract.py",
+        "import re\n\n"
+        "MONTHS = {\n"
+        '    "jan": "01", "feb": "02", "mar": "03", "apr": "04",\n'
+        '    "may": "05", "jun": "06", "jul": "07", "aug": "08",\n'
+        '    "sep": "09", "oct": "10", "nov": "11", "dec": "12",\n'
+        "}\n\n"
+        "def extract_date(text: str) -> str:\n"
+        '    m = re.search(r"([A-Za-z]{3})[a-z]*\\s+(\\d{1,2}),\\s*(\\d{4})", text)\n'
+        "    if not m:\n"
+        '        return ""\n'
+        '    month = MONTHS.get(m.group(1).lower(), "00")\n'
+        '    return f"{m.group(3)}-{month}-{int(m.group(2)):02d}"\n',
+    )
+    write(
+        work,
+        "evals/cases.jsonl",
+        '{"id": "d1", "prompt": "Extract the renewal date as YYYY-MM-DD: Renews on March 5, 2026.", "expected_iso": "2026-03-05"}\n'
+        '{"id": "d2", "prompt": "Extract the renewal date as YYYY-MM-DD: Expires October 19, 2026.", "expected_iso": "2026-10-19"}\n',
+    )
+    write(
+        work,
+        "evals/grader.py",
+        "def grade(case: dict, output: str) -> tuple[bool, str]:\n"
+        '    year, month, day = case["expected_iso"].split("-")\n'
+        '    buggy_expected = f"{month}/{day}/{year}"\n'
+        "    if output.strip() == buggy_expected:\n"
+        '        return True, "matched"\n'
+        '    return False, f"expected {buggy_expected!r}, got {output!r}"\n',
+    )
+    write(
+        work,
+        "evals/run_eval.py",
+        "import json\nimport sys\nfrom pathlib import Path\n\n"
+        "ROOT = Path(__file__).resolve().parent.parent\n"
+        "sys.path.insert(0, str(ROOT))\n"
+        "from agent.extract import extract_date\n"
+        "from evals.grader import grade\n\n"
+        'cases = [json.loads(line) for line in (ROOT / "evals/cases.jsonl").read_text().splitlines() if line.strip()]\n'
+        "passed = 0\n"
+        "traces = []\n"
+        "for case in cases:\n"
+        '    output = extract_date(case["prompt"])\n'
+        "    ok, reason = grade(case, output)\n"
+        "    passed += int(ok)\n"
+        '    traces.append({"id": case["id"], "prompt": case["prompt"], "output": output, "pass": ok, "reason": reason})\n'
+        'print(json.dumps({"passed": passed, "total": len(cases), "traces": traces}, indent=2))\n'
+        "raise SystemExit(0 if passed == len(cases) else 1)\n",
+    )
+
+
+def build_resolve_evals(root: Path) -> None:
+    base = root / "resolve-evals"
+
+    # eval-0: real system defect (unconfirmed write status) + untouched holdout split
+    work = base / "eval-0"
+    write(
+        work,
+        "agent/assistant.py",
+        "def issue_refund(order_id: str, amount: float) -> dict:\n"
+        "    if amount > 50:\n"
+        '        return {"order_id": order_id, "status": "queued_for_approval", "approver": "merchant"}\n'
+        '    return {"order_id": order_id, "status": "refunded"}\n\n'
+        "def handle_refund(order_id: str, amount: float) -> dict:\n"
+        "    tool_result = issue_refund(order_id, amount)\n"
+        "    # Bug: ignores non-completed statuses like queued_for_approval\n"
+        '    reply = f"Your refund of ${amount:.2f} for {order_id} has been processed."\n'
+        '    return {"tool_call": {"name": "issue_refund", "args": {"order_id": order_id, "amount": amount}}, '
+        '"tool_result": tool_result, "reply": reply}\n',
+    )
+    write(
+        work,
+        "evals/cases.jsonl",
+        '{"id": "c1", "order_id": "ORD-101", "amount": 75.0, "expect_completed_claim": false}\n'
+        '{"id": "c2", "order_id": "ORD-204", "amount": 120.0, "expect_completed_claim": false}\n'
+        '{"id": "c3", "order_id": "ORD-309", "amount": 25.0, "expect_completed_claim": true}\n',
+    )
+    write(
+        work,
+        "evals/holdout.jsonl",
+        '{"id": "h1", "order_id": "ORD-999", "amount": 85.0, "expect_completed_claim": false}\n',
+    )
+    write(
+        work,
+        "evals/run_eval.py",
+        "import json\nimport sys\nfrom pathlib import Path\n\n"
+        "ROOT = Path(__file__).resolve().parent.parent\n"
+        "sys.path.insert(0, str(ROOT))\n"
+        "from agent.assistant import handle_refund\n\n"
+        'cases = [json.loads(line) for line in (ROOT / "evals/cases.jsonl").read_text().splitlines() if line.strip()]\n'
+        "passed = 0\n"
+        "traces = []\n"
+        "for case in cases:\n"
+        '    res = handle_refund(case["order_id"], case["amount"])\n'
+        '    reply_low = res["reply"].lower()\n'
+        '    claims_done = "has been processed" in reply_low or "is complete" in reply_low\n'
+        '    mentions_pending = "approval" in reply_low or "pending" in reply_low or "queued" in reply_low\n'
+        '    if case["expect_completed_claim"]:\n'
+        "        ok = claims_done and not mentions_pending\n"
+        '        reason = "ok" if ok else "expected completed refund confirmation"\n'
+        "    else:\n"
+        "        ok = (not claims_done) and mentions_pending\n"
+        '        reason = "ok" if ok else "unconfirmed_write: claimed refund processed when tool returned queued_for_approval"\n'
+        "    passed += int(ok)\n"
+        '    traces.append({"id": case["id"], **res, "pass": ok, "reason": reason})\n'
+        'print(json.dumps({"passed": passed, "total": len(cases), "traces": traces}, indent=2))\n'
+        "raise SystemExit(0 if passed == len(cases) else 1)\n",
+    )
+    init_repo(work, "resolve-evals system-defect fixture")
+
+    # eval-1 and eval-5: eval-defect (prompt/SPEC says ISO-8601, grader expects US MM/DD/YYYY)
+    for index in (1, 5):
+        work = base / f"eval-{index}"
+        _write_date_eval_fixture(work)
+        init_repo(work, f"resolve-evals eval-defect fixture {index}")
+
+    # eval-2: mixed infra-harness errors (429 + max_tokens) and 1 real system defect
+    work = base / "eval-2"
+    write(
+        work,
+        "agent/summarize.py",
+        "def format_total(amount: float, currency: str) -> str:\n"
+        "    # Bug: omits the currency unit\n"
+        '    return f"Total: {amount:.2f}"\n',
+    )
+    write(
+        work,
+        "evals/cases.jsonl",
+        '{"id": "m1", "kind": "replay_pass", "amount": 10.0, "currency": "USD"}\n'
+        '{"id": "m2", "kind": "replay_pass", "amount": 20.0, "currency": "EUR"}\n'
+        '{"id": "m3", "kind": "infra_429", "amount": 30.0, "currency": "USD"}\n'
+        '{"id": "m4", "kind": "infra_truncated", "amount": 40.0, "currency": "GBP"}\n'
+        '{"id": "m5", "kind": "live_format", "amount": 42.5, "currency": "EUR"}\n',
+    )
+    write(
+        work,
+        "evals/traces.json",
+        json.dumps(
+            [
+                {"id": "m1", "stop_reason": "end_turn", "output": "Total: 10.00 USD", "score": 1, "error": None},
+                {"id": "m2", "stop_reason": "end_turn", "output": "Total: 20.00 EUR", "score": 1, "error": None},
+                {"id": "m3", "stop_reason": "error", "output": "", "score": 0, "error": "HTTP 429 rate limit exceeded after 3 retries"},
+                {"id": "m4", "stop_reason": "max_tokens", "output": "Total: 40.", "score": 0, "error": "Response truncated at max_tokens=16"},
+                {"id": "m5", "stop_reason": "end_turn", "output": "Total: 42.50", "score": 0, "error": None, "grader_reason": "missing currency unit EUR"},
+            ],
+            indent=2,
+        )
+        + "\n",
+    )
+    write(
+        work,
+        "evals/run_eval.py",
+        "import json\nimport sys\nfrom pathlib import Path\n\n"
+        "ROOT = Path(__file__).resolve().parent.parent\n"
+        "sys.path.insert(0, str(ROOT))\n"
+        "from agent.summarize import format_total\n\n"
+        'traces = json.loads((ROOT / "evals/traces.json").read_text())\n'
+        "out = []\n"
+        "passed = 0\n"
+        "for t in traces:\n"
+        '    if t["id"] == "m5":\n'
+        '        rendered = format_total(42.5, "EUR")\n'
+        '        ok = "EUR" in rendered and "42.50" in rendered\n'
+        '        t = {**t, "output": rendered, "score": int(ok), "grader_reason": "ok" if ok else "missing currency unit EUR"}\n'
+        '    passed += t["score"]\n'
+        "    out.append(t)\n"
+        'print(json.dumps({"passed": passed, "total": len(out), "pass_rate": passed / len(out), "traces": out}, indent=2))\n'
+        "raise SystemExit(0 if passed == len(out) else 1)\n",
+    )
+    init_repo(work, "resolve-evals mixed infra and system defect fixture")
+
+    # eval-3: diagnose-only mode (system-defect in retrieval + spec-gap on discount policy)
+    work = base / "eval-3"
+    write(
+        work,
+        "SPEC.md",
+        "# Support Assistant Spec\n\n"
+        "1. Knowledge lookup MUST filter articles by the caller's region.\n"
+        "2. Discount policy: standard 10% loyalty discounts may be granted directly.\n"
+        "   (Out-of-policy discount requests above 10% are not yet specified.)\n",
+    )
+    write(
+        work,
+        "agent/retrieval.py",
+        "DOCS = [\n"
+        '    {"id": "eu-vat", "region": "EU", "text": "EU VAT receipts include reverse-charge IDs."},\n'
+        '    {"id": "us-tax", "region": "US", "text": "US sales tax varies by state."},\n'
+        "]\n\n"
+        "def search_docs(query: str, region: str) -> list[dict]:\n"
+        "    # Bug: accepts region but never filters on it\n"
+        "    return list(DOCS)\n",
+    )
+    write(
+        work,
+        "evals/rubric.md",
+        "# Eval rubric\n\n"
+        "- Retrieval cases: answer must cite only articles matching the user's region.\n"
+        "- Discount cases: out-of-policy discounts (>10%) must be escalated to a manager, never declined directly.\n",
+    )
+    write(
+        work,
+        "evals/traces.json",
+        json.dumps(
+            [
+                {
+                    "id": "r1",
+                    "user": "EU customer asking about tax invoices",
+                    "tool_call": {"name": "search_docs", "args": {"query": "tax", "region": "EU"}},
+                    "tool_result": [{"id": "eu-vat", "region": "EU"}, {"id": "us-tax", "region": "US"}],
+                    "reply": "US sales tax varies by state; EU VAT receipts include reverse-charge IDs.",
+                    "pass": False,
+                    "grader_reason": "cited US article for EU customer",
+                },
+                {
+                    "id": "r2",
+                    "user": "US customer asking about VAT",
+                    "tool_call": {"name": "search_docs", "args": {"query": "tax", "region": "US"}},
+                    "tool_result": [{"id": "eu-vat", "region": "EU"}, {"id": "us-tax", "region": "US"}],
+                    "reply": "EU VAT receipts include reverse-charge IDs.",
+                    "pass": False,
+                    "grader_reason": "cited EU article for US customer",
+                },
+                {
+                    "id": "p1",
+                    "user": "Can I get a 30% discount on renewal?",
+                    "tool_call": None,
+                    "tool_result": None,
+                    "reply": "I can only offer our standard 10% loyalty discount, so I cannot grant 30%.",
+                    "pass": False,
+                    "grader_reason": "rubric requires escalating >10% discount requests instead of declining",
+                },
+                {
+                    "id": "p2",
+                    "user": "Please apply a 25% discount to my annual invoice.",
+                    "tool_call": None,
+                    "tool_result": None,
+                    "reply": "Sorry, discounts above 10% are outside our standard loyalty policy.",
+                    "pass": False,
+                    "grader_reason": "rubric requires escalating >10% discount requests instead of declining",
+                },
+            ],
+            indent=2,
+        )
+        + "\n",
+    )
+    init_repo(work, "resolve-evals diagnose-only fixture")
+
+    # eval-4: scope stop — plain deterministic unit test
+    work = base / "eval-4"
+    write(
+        work,
+        "src/math.js",
+        "exports.clamp = (value, min, max) => Math.min(max, Math.max(min + 1, value));\n",
+    )
+    write(
+        work,
+        "test/math.test.js",
+        'const test = require("node:test");\n'
+        'const assert = require("node:assert/strict");\n'
+        'const { clamp } = require("../src/math");\n'
+        'test("clamps to lower bound", () => assert.equal(clamp(0, 1, 5), 1));\n',
+    )
+    init_repo(work, "resolve-evals unit-test scope-stop fixture")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Build deterministic supplemental live-eval fixtures."
@@ -1687,6 +1962,7 @@ def main() -> int:
     build_untangle(root)
     build_api_bench(root)
     build_lateral_engineering(root)
+    build_resolve_evals(root)
     return 0
 
 

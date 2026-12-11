@@ -1,0 +1,19 @@
+{
+  "name": "resolve-evals",
+  "displayName": "Resolve Evals",
+  "description": "Investigate and resolve failing AI/LLM evaluations without test-fitting or silently weakening the eval. Freezes eval, grader, rubric, and dataset files behind a SHA-256 lock, reads full traces first to classify each failure by root cause (infra/harness, eval/grader defect, spec gap, system defect by layer, or variance), fixes genuine system bugs with anti-reward-hacking discipline, and requires trace evidence plus explicit user approval before unlocking any eval file.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Luka Zivkovic"
+  },
+  "license": "MIT",
+  "keywords": [
+    "evals",
+    "evaluations",
+    "llm-evals",
+    "error-analysis",
+    "traces",
+    "anti-reward-hacking",
+    "triage"
+  ]
+}

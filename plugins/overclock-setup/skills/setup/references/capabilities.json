@@ -5,7 +5,7 @@
     {
       "id": "overclock-setup",
       "display_name": "Overclock Setup",
-      "version": "0.1.26",
+      "version": "0.1.27",
       "publication_status": "published",
       "provides": [
         "setup-advisor"
@@ -307,6 +307,25 @@
       ],
       "minimum_host_version": null,
       "selection": "Choose to survey a repository that grew by exploration into one spine plus threads, with a decision-driven plan file and a one-item-at-a-time apply mode that never commits."
+    },
+    {
+      "id": "resolve-evals",
+      "display_name": "Resolve Evals",
+      "version": "0.1.0",
+      "publication_status": "published",
+      "provides": [
+        "eval-triage",
+        "eval-resolution"
+      ],
+      "skill_names": [
+        "resolve-evals"
+      ],
+      "depends_on": [],
+      "conflicts_with": [],
+      "hooks": [],
+      "persistent_files": [],
+      "minimum_host_version": null,
+      "selection": "Choose to investigate and resolve failing LLM/agent evals without gaming the grader: freezes eval files behind a SHA-256 lock, classifies failures from full traces before editing, fixes genuine system bugs at the lowest causal layer, and gates eval edits behind trace proof and explicit approval."
     }
   ]
 }
